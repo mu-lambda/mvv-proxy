@@ -22,11 +22,27 @@ const impressumHref = (rootData.impressum ?? "/impressum") + t.legalAnchor;
 const datenschutzHref =
     (rootData.datenschutz ?? "/datenschutz") + t.legalAnchor;
 
-function getPosition(
-    options?: PositionOptions,
-): Promise<{ coords: info.LatLong }> {
+/**
+ * How to ask for the location. Without high accuracy, Chrome on Android
+ * answers from its network location provider, which can get stuck on one
+ * place until Chrome restarts; GPS is also what finds the right stop
+ * across a street. A position a few seconds old is still where one is;
+ * after the timeout the page says the location failed rather than waiting
+ * for ever.
+ */
+const POSITION_OPTIONS: PositionOptions = {
+    enableHighAccuracy: true,
+    maximumAge: 5000,
+    timeout: 30000,
+};
+
+function getPosition(): Promise<{ coords: info.LatLong }> {
     return new Promise((resolve, reject) =>
-        navigator.geolocation.getCurrentPosition(resolve, reject, options),
+        navigator.geolocation.getCurrentPosition(
+            resolve,
+            reject,
+            POSITION_OPTIONS,
+        ),
     );
 }
 
@@ -55,7 +71,10 @@ class WebFetcher implements fetcher.IFetcher {
 
 type State =
     | { status: "initial" }
-    | { status: "loading" }
+    // The browser is finding where one is.
+    | { status: "locating" }
+    // The server is finding the stops near there.
+    | { status: "findingStops" }
     | {
           // The nearby stops are known; `done[i]` says whether stops[i]'s
           // departures are in.
@@ -89,10 +108,15 @@ function GeoDepsTable({
     canQuery,
 }: Props): ReactElement {
     const d = dProp ? dProp : 500;
-    const autoLoad = canQuery || !!(lat && long);
+    // A place in the address needs no asking where one is.
+    const fixedPlace = !!(lat && long);
+    const autoLoad = canQuery || fixedPlace;
+    const firstStep: State = fixedPlace
+        ? { status: "findingStops" }
+        : { status: "locating" };
 
     const [state, setState] = useState<State>(() =>
-        autoLoad ? { status: "loading" } : { status: "initial" },
+        autoLoad ? firstStep : { status: "initial" },
     );
 
     const stringCacheRef = useRef<stringCache.StringCache | null>(null);
@@ -107,7 +131,7 @@ function GeoDepsTable({
 
     async function update() {
         const load = ++loadRef.current;
-        setState({ status: "loading" });
+        setState(firstStep);
         let c: { coords: info.LatLong };
         if (lat && long) {
             c = {
@@ -127,6 +151,7 @@ function GeoDepsTable({
                 return;
             }
         }
+        setState({ status: "findingStops" });
         try {
             const r = await fetch(
                 `/api/v1/stopsNearby?lat=${c.coords.latitude}&long=${c.coords.longitude}&d=${d}` +
@@ -186,7 +211,8 @@ function GeoDepsTable({
     }
 
     // Mount-only, mirroring componentDidMount: kick off the first load when the
-    // initial state was "loading". Later loads come from the buttons.
+    // initial state was a load's first step. Later loads come from the
+    // buttons.
     useEffect(() => {
         if (autoLoad) {
             update();
@@ -197,7 +223,8 @@ function GeoDepsTable({
         let top: ReactElement;
         switch (state.status) {
             case "initial":
-            case "loading":
+            case "locating":
+            case "findingStops":
             case "fetching":
             case "error":
                 top = <div>{t.title}</div>;
@@ -290,10 +317,11 @@ function GeoDepsTable({
                 </div>,
             );
 
-        case "loading":
+        case "locating":
+        case "findingStops":
             return renderNonReadyState(
                 <div className="loading">
-                    {t.loading}
+                    {state.status === "locating" ? t.locating : t.findingStops}
                     <span className="loader" />
                 </div>,
             );

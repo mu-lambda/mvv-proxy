@@ -149,8 +149,11 @@ React, bundled by esbuild into two scripts:
 - `client/src/index.tsx`: the nearby page. It shows a short introduction
   until the visitor asks for departures, so the browser asks for the
   location only then (a visitor who already allowed it skips straight to
-  the departures). It lists the nearby stops while their departures load,
-  then shows the departure table.
+  the departures). It asks for a precise location, GPS rather than the
+  network's guess, at most five seconds old, and gives up after 30
+  seconds. It says what it is waiting for: the location, then the
+  nearby stops, then their departures, listing the stops as each one's
+  come in. Then it shows the departure table.
 - `client/src/timetable.tsx`: the kiosk's timetable. It asks the server
   for the configured departures and refreshes them. If an update fails it
   shows the error rather than stale departures.
