@@ -48,7 +48,10 @@ export type Strings = {
     introButton: string;
     introLocation: string;
 
-    loading: string;
+    /** While the browser finds where one is. */
+    locating: string;
+    /** While the server finds the stops near there. */
+    findingStops: string;
     fetching: (stops: number) => string;
     noStops: (metres: number) => string;
     /** No stops, and the place is beyond all the stops the server knows. */
@@ -98,7 +101,8 @@ const en: Strings = {
         "Your browser will ask for your location. It is only used to find " +
         "the stops near you.",
 
-    loading: "Loading...",
+    locating: "Finding your location...",
+    findingStops: "Finding stops nearby...",
     fetching: (n) =>
         `Fetching departures from ${n} ${n === 1 ? "stop" : "stops"}`,
     noStops: (m) => `No stops within ${m} m from here`,
@@ -150,7 +154,8 @@ const de: Strings = {
         "Dein Browser fragt gleich nach deinem Standort. Er wird nur " +
         "verwendet, um die Haltestellen in deiner Nähe zu finden.",
 
-    loading: "Lädt …",
+    locating: "Standort wird ermittelt …",
+    findingStops: "Haltestellen in der Nähe werden gesucht …",
     fetching: (n) =>
         `Abfahrten von ${n} ${n === 1 ? "Haltestelle" : "Haltestellen"} ` +
         `werden geladen`,
@@ -226,7 +231,8 @@ const ru: Strings = {
         "Браузер спросит ваше местоположение. Оно нужно только для того, " +
         "чтобы найти ближайшие остановки.",
 
-    loading: "Загрузка…",
+    locating: "Определяем местоположение…",
+    findingStops: "Ищем ближайшие остановки…",
     // "с 1 остановки", "с 2 остановок", "с 21 остановки"
     fetching: (n) =>
         `Загружаем отправления с ${n} ` +
